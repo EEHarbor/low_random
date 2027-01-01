@@ -68,7 +68,7 @@ class Low_random extends Pi
         $sep = ee()->TMPL->fetch_param('separator', "\n");
 
         // create array from tagdata
-        $this->set = explode($sep, $str);
+        $this->set = $sep === '' ? array() : explode($sep, $str);
 
         return $this->_random_item_from_set();
     }
@@ -103,9 +103,43 @@ class Low_random extends Pi
         $to = ee()->TMPL->fetch_param('to', $to);
 
         // fill set
-        $this->set = range($from, $to);
+        $this->set = $this->_range_values($from, $to);
 
         return $this->_random_item_from_set();
+    }
+
+    /**
+     * The values from one item to another, with the same answers on every PHP version
+     *
+     * PHP 8.3 changed range() for a letter with a number, and logs a message for
+     * an empty or longer text. Before, one number made the whole range numeric, an
+     * empty item counted as 0, and two texts used their first characters. With one
+     * end left at its whole-number default, the other was made a whole number too.
+     *
+     * @access     private
+     * @param      string
+     * @param      string
+     * @return     array
+     */
+    private function _range_values($from, $to)
+    {
+        if ($from === '' || $to === '' || is_int($from) || is_int($to)) {
+            return range((int) $from, (int) $to);
+        }
+
+        if (! is_numeric($from) && ! is_numeric($to)) {
+            return array_map('chr', range(ord($from[0]), ord($to[0])));
+        }
+
+        $from = is_numeric($from) ? $from + 0 : (int) $from;
+        $to   = is_numeric($to) ? $to + 0 : (int) $to;
+
+        // Less than one step apart: nothing to list
+        if ($from != $to && abs($to - $from) < 1) {
+            return array();
+        }
+
+        return range($from, $to);
     }
 
     // --------------------------------------------------------------------
